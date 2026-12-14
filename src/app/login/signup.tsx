@@ -1,10 +1,12 @@
 import AppTextInput from "@/components/InputsComponents/Apptextinput";
 import EmailInput from "@/components/InputsComponents/EmailInput";
+import { api } from "@/lib/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -12,29 +14,48 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Toast from "react-native-toast-message";
 import { useTheme } from "@/theme/ThemeProvider";
+import { isValidEmail, showAuthRequestError } from "./authHelpers";
 
 type SignUpForm = {
   name: string;
   email: string;
   password: string;
+  confirmPassword: string;
 };
 
 export default function SignUp() {
   const router = useRouter();
   const { colors } = useTheme();
   const [showPassword, setShowPassword] = useState(false);
-  const { control, handleSubmit } = useForm<SignUpForm>({
-    defaultValues: { name: "", email: "", password: "" },
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const {
+    control,
+    handleSubmit,
+    watch,
+    formState: { isSubmitting },
+  } = useForm<SignUpForm>({
+    defaultValues: {
+      name: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+    },
+    mode: "onChange",
   });
 
-  const onSubmit = (_values: SignUpForm) => {
-    Toast.show({
-      type: "success",
-      text1: "إنشاء الحساب",
-      text2: "تم إنشاء الحساب بنجاح",
-    });
+  const onSubmit = async (values: SignUpForm) => {
+    try {
+      const email = values.email.trim();
+      await api.post("/auth/signup", {
+        name: values.name.trim(),
+        email,
+        password: values.password,
+      });
+      router.push({ pathname: "/login/verifyEmail", params: { email } });
+    } catch (error) {
+      showAuthRequestError(error);
+    }
   };
 
   return (
@@ -62,15 +83,43 @@ export default function SignUp() {
             name="name"
             label="الاسم*"
             placeholder="الاسم الكامل"
+            rules={{
+              required: "الاسم مطلوب",
+              validate: (value) =>
+                value.trim().length > 0 || "الاسم مطلوب",
+              maxLength: {
+                value: 60,
+                message: "يجب ألا يتجاوز الاسم 60 حرفاً",
+              },
+            }}
           />
 
-          <EmailInput control={control} name="email" />
+          <EmailInput
+            control={control}
+            name="email"
+            rules={{
+              required: "البريد الإلكتروني مطلوب",
+              validate: (value) =>
+                isValidEmail(value) || "أدخل بريداً إلكترونياً صحيحاً",
+            }}
+          />
 
           <AppTextInput
             control={control}
             name="password"
             label="كلمة المرور*"
             placeholder="أدخل 8 احرف على الأقل"
+            rules={{
+              required: "كلمة المرور مطلوبة",
+              minLength: {
+                value: 8,
+                message: "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل",
+              },
+              maxLength: {
+                value: 128,
+                message: "يجب ألا تتجاوز كلمة المرور 128 حرفاً",
+              },
+            }}
             secureTextEntry={!showPassword}
             rightElement={
               <Pressable onPress={() => setShowPassword((prev) => !prev)}>
@@ -83,11 +132,46 @@ export default function SignUp() {
             }
           />
 
+          <AppTextInput
+            control={control}
+            name="confirmPassword"
+            label="تأكيد كلمة المرور*"
+            placeholder="أعد إدخال كلمة المرور"
+            rules={{
+              required: "تأكيد كلمة المرور مطلوب",
+              validate: (value) =>
+                value === watch("password") || "كلمتا المرور غير متطابقتين",
+            }}
+            secureTextEntry={!showConfirmPassword}
+            rightElement={
+              <Pressable
+                onPress={() => setShowConfirmPassword((prev) => !prev)}
+              >
+                <Ionicons
+                  name={
+                    showConfirmPassword ? "eye-off-outline" : "eye-outline"
+                  }
+                  size={20}
+                  color="#9CA3AF"
+                />
+              </Pressable>
+            }
+          />
+
           <Pressable
             onPress={handleSubmit(onSubmit)}
-            className="items-center justify-center py-4 mt-2 rounded-xl bg-[#0F113C] dark:bg-[#2D3158]"
+            disabled={isSubmitting}
+            className={`items-center justify-center py-4 mt-2 rounded-xl bg-[#0F113C] dark:bg-[#2D3158] ${
+              isSubmitting ? "opacity-60" : ""
+            }`}
           >
-            <Text className="text-base font-bold text-white">إنشاء حساب</Text>
+            {isSubmitting ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text className="text-base font-bold text-white">
+                إنشاء حساب
+              </Text>
+            )}
           </Pressable>
 
           <View className="flex-row justify-center gap-1 mt-2">
