@@ -8,6 +8,7 @@ import {
 } from "@expo/vector-icons";
 import { InfiniteData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { VideoView, useVideoPlayer } from "expo-video";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -30,6 +31,26 @@ type PropertyDetails = Omit<Property, "location"> & {
   whatsAppKey?: string;
 };
 
+type PropertyMedia =
+  | { type: "image"; uri: string }
+  | { type: "video"; uri: string };
+
+function PropertyVideo({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (videoPlayer) => {
+    videoPlayer.loop = false;
+    videoPlayer.muted = false;
+  });
+
+  return (
+    <VideoView
+      player={player}
+      style={{ width: "100%", height: 320 }}
+      contentFit="cover"
+      nativeControls
+    />
+  );
+}
+
 function chunkPairs<T>(items: T[]): T[][] {
   const rows: T[][] = [];
   for (let index = 0; index < items.length; index += 2) {
@@ -46,7 +67,7 @@ export default function PropertyDetailsScreen() {
     : params.propertyId;
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const [currentImage, setCurrentImage] = useState(0);
+  const [currentMedia, setCurrentMedia] = useState(0);
 
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const queryClient = useQueryClient();
@@ -240,16 +261,24 @@ export default function PropertyDetailsScreen() {
 
   const phoneNumber = `${property.phoneKey ?? ""}${property.phone ?? ""}`;
   const whatsappNumber = `${property.whatsAppKey ?? property.phoneKey ?? ""}${property.whatsapp ?? property.phone ?? ""}`;
+  const media: PropertyMedia[] = [
+    ...(property.images ?? []).map((uri) => ({ type: "image" as const, uri })),
+    ...(property.videos ?? []).map((uri) => ({ type: "video" as const, uri })),
+  ];
+  const selectedMedia =
+    media.length > 0 ? media[Math.min(currentMedia, media.length - 1)] : undefined;
 
   return (
     <SafeAreaView className="flex-1 bg-[#F0F1FA] dark:bg-[#0B0D1D]" edges={["top"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 33 }}>
         <View className="relative">
-          {property.images.length > 0 ? (
+          {selectedMedia?.type === "video" ? (
+            <PropertyVideo uri={selectedMedia.uri} />
+          ) : selectedMedia?.type === "image" ? (
             <Image
-              source={{ uri: property.images[currentImage] }}
+              source={{ uri: selectedMedia.uri }}
               style={{ width: "100%", height: 320 }}
-              onError={() => setCurrentImage(0)}
+              onError={() => setCurrentMedia(0)}
             />
           ) : (
             <View className="items-center justify-center w-full h-80 bg-[#E5E7EB] dark:bg-[#22243A]">
@@ -286,16 +315,20 @@ export default function PropertyDetailsScreen() {
             </View>
           </View>
 
-          {property.images.length > 0 && (
+          {media.length > 0 && (
             <Pressable
               onPress={() =>
-                setCurrentImage((index) => (index + 1) % property.images.length)
+                setCurrentMedia((index) => (index + 1) % media.length)
               }
               className="absolute flex-row items-center gap-1 px-3 py-1.5 rounded-full bottom-4 left-4 bg-black/50"
             >
-              <Ionicons name="images-outline" size={14} color="#ffffff" />
+              <Ionicons
+                name={selectedMedia?.type === "video" ? "play-circle" : "images-outline"}
+                size={14}
+                color="#ffffff"
+              />
               <Text className="text-xs font-semibold text-white">
-                {property.images.length} · شاهد الصور
+                {media.length} · شاهد الوسائط
               </Text>
             </Pressable>
           )}
