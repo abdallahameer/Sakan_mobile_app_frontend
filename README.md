@@ -25,6 +25,13 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## API configuration
+
+The app reads its API base URL from `EXPO_PUBLIC_API_URL`. Local development uses
+`https://api-dev.getmaskan.com` from `.env`; the EAS development and preview
+profiles use the development API, while the production profile uses
+`https://api.getmaskan.com`.
+
 ## Get a fresh project
 
 When you're ready, run:

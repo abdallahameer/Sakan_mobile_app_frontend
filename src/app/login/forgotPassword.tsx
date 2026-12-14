@@ -1,11 +1,19 @@
 import EmailInput from "@/components/InputsComponents/EmailInput";
+import { api } from "@/lib/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useForm } from "react-hook-form";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { useTheme } from "@/theme/ThemeProvider";
+import { isValidEmail, showAuthRequestError } from "./authHelpers";
 
 type ForgotPasswordForm = {
   email: string;
@@ -14,16 +22,28 @@ type ForgotPasswordForm = {
 export default function ForgotPassword() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { control, handleSubmit } = useForm<ForgotPasswordForm>({
+  const {
+    control,
+    handleSubmit,
+    formState: { isSubmitting },
+  } = useForm<ForgotPasswordForm>({
     defaultValues: { email: "" },
+    mode: "onChange",
   });
 
-  const onSubmit = (_values: ForgotPasswordForm) => {
-    Toast.show({
-      type: "success",
-      text1: "إرسال الرمز",
-      text2: "تم إرسال رمز التحقق بنجاح",
-    });
+  const onSubmit = async (values: ForgotPasswordForm) => {
+    const email = values.email.trim();
+    try {
+      await api.post("/auth/forgot-password", { email });
+      Toast.show({
+        type: "success",
+        text1: "إرسال الرمز",
+        text2: "إذا كان البريد مسجلاً فسيصلك رمز التحقق",
+      });
+      router.push({ pathname: "/login/resetPassword", params: { email } });
+    } catch (error) {
+      showAuthRequestError(error);
+    }
   };
 
   return (
@@ -48,19 +68,34 @@ export default function ForgotPassword() {
           </Text>
         </View>
 
-        <EmailInput control={control} name="email" />
+        <EmailInput
+          control={control}
+          name="email"
+          rules={{
+            required: "البريد الإلكتروني مطلوب",
+            validate: (value) =>
+              isValidEmail(value) || "أدخل بريداً إلكترونياً صحيحاً",
+          }}
+        />
 
         <Pressable
           onPress={handleSubmit(onSubmit)}
-          className="items-center justify-center py-4 mt-2 rounded-xl bg-[#0F113C] dark:bg-[#2D3158]"
+          disabled={isSubmitting}
+          className={`items-center justify-center py-4 mt-2 rounded-xl bg-[#0F113C] dark:bg-[#2D3158] ${
+            isSubmitting ? "opacity-60" : ""
+          }`}
         >
-          <Text className="text-base font-bold text-white">
-            إرسال رمز التحقق
-          </Text>
+          {isSubmitting ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text className="text-base font-bold text-white">
+              إرسال رمز التحقق
+            </Text>
+          )}
         </Pressable>
 
         <View className="flex-row justify-center gap-1 mt-2">
-          <Pressable onPress={() => router.push("/login" as any)}>
+          <Pressable onPress={() => router.push("/login/login")}>
             <Text className="text-sm font-bold text-[#10B981]">
               تسجيل الدخول
             </Text>

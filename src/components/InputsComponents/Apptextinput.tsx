@@ -1,5 +1,11 @@
 import { ReactNode, useState } from "react";
-import { Control, Controller, FieldPath, FieldValues } from "react-hook-form";
+import {
+  Control,
+  Controller,
+  FieldPath,
+  FieldValues,
+  RegisterOptions,
+} from "react-hook-form";
 import {
   KeyboardTypeOptions,
   TextInput as RNTextInput,
@@ -9,7 +15,7 @@ import {
 } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 
-type BaseProps = {
+type BaseProps<TFieldValues extends FieldValues> = {
   label?: string;
   placeholder?: string;
   error?: string;
@@ -19,24 +25,28 @@ type BaseProps = {
   editable?: boolean;
   containerClassName?: string;
   rightElement?: ReactNode;
+  maxLength?: number;
+  sanitizeText?: (text: string) => string;
+  rules?: RegisterOptions<TFieldValues, FieldPath<TFieldValues>>;
 } & Pick<
   RNTextInputProps,
   "autoCapitalize" | "autoCorrect" | "autoComplete" | "textContentType"
 >;
 
-type UncontrolledProps = BaseProps & {
+type UncontrolledProps = BaseProps<FieldValues> & {
   value: string;
   onChangeText: (text: string) => void;
   control?: undefined;
   name?: undefined;
 };
 
-type ControlledProps<TFieldValues extends FieldValues> = BaseProps & {
+type ControlledProps<TFieldValues extends FieldValues> =
+  BaseProps<TFieldValues> & {
   control: Control<TFieldValues>;
   name: FieldPath<TFieldValues>;
   value?: undefined;
   onChangeText?: undefined;
-};
+  };
 
 export type AppTextInputProps<TFieldValues extends FieldValues = FieldValues> =
   | UncontrolledProps
@@ -55,6 +65,8 @@ export default function AppTextInput<TFieldValues extends FieldValues>(
     editable = true,
     containerClassName = "",
     rightElement,
+    maxLength,
+    sanitizeText,
     autoCapitalize,
     autoCorrect,
     autoComplete,
@@ -63,8 +75,6 @@ export default function AppTextInput<TFieldValues extends FieldValues>(
 
   const [isFocused, setIsFocused] = useState(false);
   const { colors } = useTheme();
-
-  const borderColor = error ? "#EF4444" : colors.primary;
 
   const sharedInputProps: RNTextInputProps = {
     placeholder,
@@ -77,6 +87,7 @@ export default function AppTextInput<TFieldValues extends FieldValues>(
     autoCorrect,
     autoComplete,
     textContentType,
+    maxLength,
     textAlign: "right",
     textAlignVertical: multiline ? "top" : "center",
     onFocus: () => setIsFocused(true),
@@ -86,6 +97,40 @@ export default function AppTextInput<TFieldValues extends FieldValues>(
     }`,
   };
 
+  const renderInput = (
+    value: string,
+    onChangeText: (text: string) => void,
+    validationError?: string,
+  ) => (
+    <>
+      <View
+        className={`flex-row items-center border rounded-xl ${
+          rightElement ? "px-3" : ""
+        }`}
+        style={{
+          borderColor: error || validationError ? "#EF4444" : colors.primary,
+          backgroundColor: editable ? colors.surface : colors.elevatedSurface,
+        }}
+      >
+        <View className="flex-1">
+          <RNTextInput
+            {...sharedInputProps}
+            value={value ?? ""}
+            onChangeText={(text) =>
+              onChangeText(sanitizeText ? sanitizeText(text) : text)
+            }
+          />
+        </View>
+        {rightElement}
+      </View>
+      {(error || validationError) && (
+        <Text className="text-xs text-left text-[#EF4444]">
+          {error ?? validationError}
+        </Text>
+      )}
+    </>
+  );
+
   return (
     <View className={`gap-2 ${containerClassName}`}>
       {label && (
@@ -94,43 +139,22 @@ export default function AppTextInput<TFieldValues extends FieldValues>(
         </Text>
       )}
 
-      <View
-        className={`flex-row items-center border rounded-xl ${
-          rightElement ? "px-3" : ""
-        }`}
-        style={{
-          borderColor,
-          backgroundColor: editable ? colors.surface : colors.elevatedSurface,
-        }}
-      >
-        <View className="flex-1">
-          {"control" in props && props.control ? (
-            <Controller
-              control={props.control}
-              name={props.name}
-              render={({ field: { value, onChange } }) => (
-                <RNTextInput
-                  {...sharedInputProps}
-                  value={value ?? ""}
-                  onChangeText={onChange}
-                />
-              )}
-            />
-          ) : (
-            <RNTextInput
-              {...sharedInputProps}
-              value={"value" in props ? props.value : ""}
-              onChangeText={
-                "onChangeText" in props ? props.onChangeText : undefined
-              }
-            />
-          )}
-        </View>
-        {rightElement}
-      </View>
-
-      {error && (
-        <Text className="text-xs text-left text-[#EF4444]">{error}</Text>
+      {"control" in props && props.control ? (
+        <Controller
+          control={props.control}
+          name={props.name}
+          rules={props.rules}
+          render={({ field: { value, onChange }, fieldState }) =>
+            renderInput(value, onChange, fieldState.error?.message)
+          }
+        />
+      ) : (
+        renderInput(
+          "value" in props ? props.value : "",
+          "onChangeText" in props
+            ? props.onChangeText
+            : () => undefined,
+        )
       )}
     </View>
   );
